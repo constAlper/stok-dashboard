@@ -1,0 +1,407 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Stok Yönetim Sistemi</title>
+  <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@300;400;500;600&family=DM+Mono:wght@400;500&display=swap" rel="stylesheet">
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.js"></script>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body { font-family: 'DM Sans', sans-serif; background: #f0f2f5; color: #1a1a2e; min-height: 100vh; }
+
+    .topbar {
+      background: #1F3864; padding: 0 2rem; height: 60px;
+      display: flex; align-items: center; justify-content: space-between;
+      position: sticky; top: 0; z-index: 100;
+      box-shadow: 0 2px 12px rgba(0,0,0,0.25);
+    }
+    .logo { display: flex; align-items: center; gap: 12px; }
+    .logo-icon {
+      width: 36px; height: 36px; background: rgba(255,255,255,0.15);
+      border-radius: 8px; display: flex; align-items: center; justify-content: center; font-size: 18px;
+    }
+    .logo-text { color: white; font-size: 15px; font-weight: 600; }
+    .logo-sub { color: rgba(255,255,255,0.5); font-size: 11px; margin-top: 1px; }
+    .topbar-right { display: flex; align-items: center; gap: 10px; }
+    .badge-aktif {
+      display: flex; align-items: center; gap: 6px;
+      background: rgba(34,197,94,0.15); border: 1px solid rgba(34,197,94,0.3);
+      border-radius: 20px; padding: 5px 12px; font-size: 12px; color: #86efac;
+    }
+    .pulse { width: 7px; height: 7px; background: #22c55e; border-radius: 50%; animation: pulse 2s infinite; }
+    @keyframes pulse { 0%, 100% { opacity: 1; } 50% { opacity: 0.3; } }
+    .son-guncelleme { color: rgba(255,255,255,0.4); font-size: 11px; }
+    .refresh-btn {
+      background: rgba(255,255,255,0.1); border: 1px solid rgba(255,255,255,0.2);
+      border-radius: 8px; color: white; padding: 6px 14px; font-size: 12px;
+      cursor: pointer; font-family: 'DM Sans', sans-serif; transition: background 0.2s;
+    }
+    .refresh-btn:hover { background: rgba(255,255,255,0.2); }
+
+    .main { padding: 1.5rem 2rem; max-width: 1400px; margin: 0 auto; }
+
+    .kpi-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px; margin-bottom: 1.5rem; }
+    .kpi {
+      background: white; border-radius: 12px; padding: 1.2rem 1.4rem;
+      border: 1px solid #e8eaf0; box-shadow: 0 1px 4px rgba(0,0,0,0.05);
+    }
+    .kpi-label { font-size: 12px; color: #888; margin-bottom: 6px; font-weight: 500; }
+    .kpi-value { font-size: 26px; font-weight: 600; font-family: 'DM Mono', monospace; }
+    .kpi-value.danger { color: #e24b4a; }
+    .kpi-value.success { color: #1D9E75; }
+    .kpi-value.warning { color: #BA7517; }
+    .kpi-value.primary { color: #1F3864; }
+    .kpi-sub { font-size: 11px; color: #aaa; margin-top: 5px; }
+
+    .grid-2 { display: grid; grid-template-columns: 1.2fr 0.8fr; gap: 12px; margin-bottom: 1.5rem; }
+    .card {
+      background: white; border-radius: 12px; padding: 1.2rem 1.4rem;
+      border: 1px solid #e8eaf0; box-shadow: 0 1px 4px rgba(0,0,0,0.05);
+    }
+    .card-title {
+      font-size: 11px; font-weight: 600; color: #aaa;
+      text-transform: uppercase; letter-spacing: 0.08em; margin-bottom: 1rem;
+    }
+
+    .stok-tablo { width: 100%; border-collapse: collapse; font-size: 13px; }
+    .stok-tablo th {
+      text-align: left; padding: 6px 10px; font-size: 11px;
+      color: #aaa; font-weight: 500; border-bottom: 1px solid #f0f0f0;
+    }
+    .stok-tablo td { padding: 9px 10px; border-bottom: 1px solid #f7f7f7; color: #333; }
+    .stok-tablo tr:last-child td { border-bottom: none; }
+    .stok-tablo tr:hover td { background: #fafafa; }
+
+    .durum-badge {
+      display: inline-flex; align-items: center; gap: 4px;
+      font-size: 11px; padding: 3px 8px; border-radius: 20px; font-weight: 600;
+    }
+    .durum-kritik { background: #fff0f0; color: #e24b4a; border: 1px solid #ffc9c9; }
+    .durum-uyari { background: #fff8e6; color: #BA7517; border: 1px solid #ffd88a; }
+    .durum-iyi { background: #f0fdf4; color: #1D9E75; border: 1px solid #bbf7d0; }
+    .durum-bitti { background: #1a1a1a; color: #ff4444; border: 1px solid #ff4444; }
+
+    .progress-wrap { margin-bottom: 10px; }
+    .progress-label { display: flex; justify-content: space-between; font-size: 12px; margin-bottom: 4px; }
+    .progress-label span:first-child { color: #444; font-weight: 500; }
+    .progress-label span:last-child { color: #999; font-family: 'DM Mono', monospace; font-size: 11px; }
+    .progress-bar { width: 100%; height: 5px; background: #f0f0f0; border-radius: 3px; overflow: hidden; }
+    .progress-fill { height: 100%; border-radius: 3px; transition: width 0.6s ease; }
+
+    .ai-card {
+      background: white; border-radius: 12px; padding: 1.2rem 1.4rem;
+      border: 1px solid #e8eaf0; box-shadow: 0 1px 4px rgba(0,0,0,0.05); margin-bottom: 1.5rem;
+    }
+    .ai-header { display: flex; align-items: center; gap: 8px; margin-bottom: 1rem; }
+    .ai-dot { width: 8px; height: 8px; background: #a78bfa; border-radius: 50%; animation: pulse 2s infinite; }
+    .ai-title { font-size: 11px; font-weight: 600; color: #aaa; text-transform: uppercase; letter-spacing: 0.08em; }
+    .ai-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; }
+    .ai-item { background: #fafafa; border-radius: 10px; padding: 12px; border-left: 3px solid; }
+    .ai-item.red { border-color: #e24b4a; }
+    .ai-item.orange { border-color: #ef9f27; }
+    .ai-urun { font-size: 13px; font-weight: 600; color: #333; }
+    .ai-oneri { font-size: 11px; color: #888; margin-top: 3px; line-height: 1.5; }
+    .ai-siparis {
+      font-size: 12px; font-weight: 600; color: #2E75B6;
+      margin-top: 6px; font-family: 'DM Mono', monospace;
+      background: #eff6ff; padding: 4px 8px; border-radius: 6px; display: inline-block;
+    }
+
+    .chart-card {
+      background: white; border-radius: 12px; padding: 1.2rem 1.4rem;
+      border: 1px solid #e8eaf0; box-shadow: 0 1px 4px rgba(0,0,0,0.05); margin-bottom: 1.5rem;
+    }
+    .bottom-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+    .kar-satir {
+      display: flex; align-items: center; justify-content: space-between;
+      padding: 9px 0; border-bottom: 1px solid #f7f7f7;
+    }
+    .kar-satir:last-child { border-bottom: none; }
+    .kar-adi { font-size: 13px; color: #333; font-weight: 500; }
+    .kar-kat { font-size: 11px; color: #aaa; }
+    .kar-val { font-family: 'DM Mono', monospace; font-size: 13px; font-weight: 600; }
+
+    .loading {
+      display: flex; align-items: center; justify-content: center;
+      height: 100px; color: #aaa; font-size: 14px; gap: 10px;
+    }
+    .spinner {
+      width: 20px; height: 20px; border: 2px solid #e0e0e0;
+      border-top-color: #1F3864; border-radius: 50%; animation: spin 0.8s linear infinite;
+    }
+    @keyframes spin { to { transform: rotate(360deg); } }
+    .hata {
+      background: #fff0f0; border: 1px solid #ffc9c9;
+      border-radius: 8px; padding: 12px 16px; color: #e24b4a; font-size: 13px; margin-bottom: 1rem;
+    }
+
+    @media (max-width: 1024px) {
+      .kpi-grid { grid-template-columns: repeat(2, 1fr); }
+      .grid-2 { grid-template-columns: 1fr; }
+      .ai-grid { grid-template-columns: repeat(2, 1fr); }
+      .bottom-grid { grid-template-columns: 1fr; }
+    }
+    @media (max-width: 600px) {
+      .main { padding: 1rem; }
+      .ai-grid { grid-template-columns: 1fr; }
+    }
+  </style>
+</head>
+<body>
+
+<div class="topbar">
+  <div class="logo">
+    <div class="logo-icon">📦</div>
+    <div>
+      <div class="logo-text">Stok Yönetim Sistemi</div>
+      <div class="logo-sub">n8n Otomasyon Entegrasyonu</div>
+    </div>
+  </div>
+  <div class="topbar-right">
+    <span class="son-guncelleme" id="sonGuncelleme">Yükleniyor...</span>
+    <button class="refresh-btn" onclick="veriYukle()">🔄 Yenile</button>
+    <div class="badge-aktif"><div class="pulse"></div> Sistem Aktif</div>
+  </div>
+</div>
+
+<div class="main">
+  <div id="hataAlani"></div>
+
+  <div class="kpi-grid">
+    <div class="kpi">
+      <div class="kpi-label">Toplam Ürün</div>
+      <div class="kpi-value primary" id="toplamUrun">—</div>
+      <div class="kpi-sub">Aktif takipte</div>
+    </div>
+    <div class="kpi">
+      <div class="kpi-label">Kritik Stok</div>
+      <div class="kpi-value danger" id="kritikSayi">—</div>
+      <div class="kpi-sub">Acil sipariş gerekli</div>
+    </div>
+    <div class="kpi">
+      <div class="kpi-label">Toplam Stok Değeri</div>
+      <div class="kpi-value success" id="toplamDeger">—</div>
+      <div class="kpi-sub">Anlık değer</div>
+    </div>
+    <div class="kpi">
+      <div class="kpi-label">Ort. Kar Marjı</div>
+      <div class="kpi-value warning" id="ortKar">—</div>
+      <div class="kpi-sub">Tüm ürünler</div>
+    </div>
+  </div>
+
+  <div class="ai-card">
+    <div class="ai-header">
+      <div class="ai-dot"></div>
+      <div class="ai-title">Akıllı Sipariş Önerileri</div>
+    </div>
+    <div class="ai-grid" id="aiGrid">
+      <div class="loading"><div class="spinner"></div> Analiz ediliyor...</div>
+    </div>
+  </div>
+
+  <div class="grid-2">
+    <div class="card">
+      <div class="card-title">Stok Durumu</div>
+      <div id="stokTablo"><div class="loading"><div class="spinner"></div></div></div>
+    </div>
+    <div class="card">
+      <div class="card-title">Stok Seviyesi</div>
+      <div id="stokProgress"><div class="loading"><div class="spinner"></div></div></div>
+    </div>
+  </div>
+
+  <div class="chart-card">
+    <div class="card-title">Aylık Satış Performansı</div>
+    <div style="position:relative;width:100%;height:220px;">
+      <canvas id="satisChart"></canvas>
+    </div>
+  </div>
+
+  <div class="bottom-grid">
+    <div class="card">
+      <div class="card-title">En Karlı Ürünler</div>
+      <div id="karliUrunler"><div class="loading"><div class="spinner"></div></div></div>
+    </div>
+    <div class="card">
+      <div class="card-title">Kategori Bazlı Stok Değeri</div>
+      <div style="position:relative;width:100%;height:200px;">
+        <canvas id="kategoriChart"></canvas>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+  // =============================================
+  // BURAYA KENDİ BİLGİLERİNİ GİR
+  // =============================================
+  const API_KEY = 'AIzaSyDdm3JX5L_ngTxw7NY3zCh57mciIXW8j-o';
+  const SHEET_ID = '14GhGDsR9Z2Os5aUVmTl2xu_beVNQ65aVASMz43qSeU8';
+  const SHEET_NAME = '📦 Stok Takip';
+  // =============================================
+
+  let stokVerisi = [];
+  let satisChart = null;
+  let kategoriChart = null;
+
+  async function veriYukle() {
+    try {
+      document.getElementById('hataAlani').innerHTML = '';
+      const range = encodeURIComponent(SHEET_NAME + '!A4:N20');
+      const url = 'https://sheets.googleapis.com/v4/spreadsheets/' + SHEET_ID + '/values/' + range + '?key=' + API_KEY;
+      const res = await fetch(url);
+      const data = await res.json();
+      if (data.error) throw new Error(data.error.message);
+      const rows = data.values;
+      if (!rows || rows.length < 2) throw new Error('Veri bulunamadı');
+      const headers = rows[0];
+      stokVerisi = rows.slice(1)
+        .filter(r => r[0] && r[0] !== 'TOPLAM / ORTALAMA' && r[1])
+        .map(r => {
+          const obj = {};
+          headers.forEach((h, i) => obj[h] = r[i] || '');
+          return obj;
+        });
+      renderDashboard();
+      document.getElementById('sonGuncelleme').textContent = 'Son güncelleme: ' + new Date().toLocaleTimeString('tr-TR');
+    } catch(e) {
+      document.getElementById('hataAlani').innerHTML =
+        '<div class="hata">⚠️ Veri yüklenemedi: ' + e.message + '. API Key veya Sheets erişimini kontrol edin.</div>';
+    }
+  }
+
+  function renderDashboard() {
+    const urunler = stokVerisi;
+    const ornekSatir = urunler[0] || {};
+    const mevcutKey = Object.keys(ornekSatir).find(k => k.includes('Mevcut')) || 'Mevcut Stok';
+    const minKey = Object.keys(ornekSatir).find(k => k.includes('Minimum')) || 'Minimum Stok';
+    const maksKey = Object.keys(ornekSatir).find(k => k.includes('Maksimum')) || 'Maksimum Stok';
+    const fiyatKey = Object.keys(ornekSatir).find(k => k.includes('Birim Fiyat')) || 'Birim Fiyat';
+    const satisFiyatKey = Object.keys(ornekSatir).find(k => k.includes('Satış')) || 'Satış Fiyatı';
+    const gunlukKey = Object.keys(ornekSatir).find(k => k.includes('Günlük')) || 'Günlük Tüketim';
+
+    let kritikSayi = 0, toplamDeger = 0, toplamKar = 0;
+    urunler.forEach(u => {
+      const mevcut = parseFloat(u[mevcutKey]) || 0;
+      const min = parseFloat(u[minKey]) || 0;
+      const fiyat = parseFloat((u[fiyatKey] || '').replace(/[^\d.,]/g, '').replace(',', '.')) || 0;
+      const satisFiyat = parseFloat((u[satisFiyatKey] || '').replace(/[^\d.,]/g, '').replace(',', '.')) || 0;
+      if (mevcut < min) kritikSayi++;
+      toplamDeger += mevcut * fiyat;
+      if (satisFiyat > 0) toplamKar += (satisFiyat - fiyat) / satisFiyat;
+    });
+
+    document.getElementById('toplamUrun').textContent = urunler.length;
+    document.getElementById('kritikSayi').textContent = kritikSayi;
+    document.getElementById('toplamDeger').textContent = '₺' + Math.round(toplamDeger).toLocaleString('tr-TR');
+    document.getElementById('ortKar').textContent = '%' + (toplamKar / urunler.length * 100).toFixed(1);
+
+    let tabloHTML = '<table class="stok-tablo"><thead><tr><th>Ürün</th><th>Mevcut</th><th>Min</th><th>Durum</th></tr></thead><tbody>';
+    urunler.forEach(u => {
+      const mevcut = parseFloat(u[mevcutKey]) || 0;
+      const min = parseFloat(u[minKey]) || 0;
+      let badge = '';
+      if (mevcut === 0) badge = '<span class="durum-badge durum-bitti">Tükendi</span>';
+      else if (mevcut < min) badge = '<span class="durum-badge durum-kritik">Kritik</span>';
+      else if (mevcut < min * 1.5) badge = '<span class="durum-badge durum-uyari">Uyarı</span>';
+      else badge = '<span class="durum-badge durum-iyi">Yeterli</span>';
+      tabloHTML += '<tr><td>' + (u['Ürün Adı'] || '') + '</td><td><b>' + mevcut + '</b></td><td>' + min + '</td><td>' + badge + '</td></tr>';
+    });
+    tabloHTML += '</tbody></table>';
+    document.getElementById('stokTablo').innerHTML = tabloHTML;
+
+    let progressHTML = '';
+    urunler.forEach(u => {
+      const mevcut = parseFloat(u[mevcutKey]) || 0;
+      const maks = parseFloat(u[maksKey]) || 100;
+      const min = parseFloat(u[minKey]) || 0;
+      const pct = Math.min(100, Math.round(mevcut / maks * 100));
+      const renk = mevcut === 0 ? '#1a1a1a' : mevcut < min ? '#e24b4a' : mevcut < min * 1.5 ? '#ef9f27' : '#1D9E75';
+      progressHTML += '<div class="progress-wrap"><div class="progress-label"><span>' + (u['Ürün Adı'] || '') + '</span><span>' + mevcut + '/' + maks + '</span></div><div class="progress-bar"><div class="progress-fill" style="width:' + pct + '%;background:' + renk + ';"></div></div></div>';
+    });
+    document.getElementById('stokProgress').innerHTML = progressHTML;
+
+    const kritikler = urunler.filter(u => parseFloat(u[mevcutKey]) < parseFloat(u[minKey])).slice(0, 4);
+    let aiHTML = '';
+    if (kritikler.length === 0) {
+      aiHTML = '<div style="color:#1D9E75;padding:12px;font-size:13px;">✅ Tüm stoklar yeterli seviyede!</div>';
+    } else {
+      kritikler.forEach(u => {
+        const mevcut = parseFloat(u[mevcutKey]) || 0;
+        const min = parseFloat(u[minKey]) || 0;
+        const gunluk = parseFloat(u[gunlukKey]) || 1;
+        const tahminiGun = Math.round(mevcut / gunluk);
+        const siparis = min * 3;
+        const renk = mevcut < min * 0.5 ? 'red' : 'orange';
+        aiHTML += '<div class="ai-item ' + renk + '"><div class="ai-urun">' + (u['Ürün Adı'] || '') + '</div><div class="ai-oneri">Stok: ' + mevcut + ' / Min: ' + min + '<br>~' + tahminiGun + ' günde tükeniyor</div><div class="ai-siparis">📦 ' + siparis + ' adet sipariş önerilir</div></div>';
+      });
+    }
+    document.getElementById('aiGrid').innerHTML = aiHTML;
+
+    const karlilar = [...urunler].map(u => {
+      const fiyat = parseFloat((u[fiyatKey] || '').replace(/[^\d.,]/g, '').replace(',', '.')) || 0;
+      const satis = parseFloat((u[satisFiyatKey] || '').replace(/[^\d.,]/g, '').replace(',', '.')) || 0;
+      return { ad: u['Ürün Adı'], kat: u['Kategori'], kar: satis > 0 ? ((satis - fiyat) / satis * 100) : 0 };
+    }).sort((a, b) => b.kar - a.kar).slice(0, 6);
+
+    let karHTML = '';
+    karlilar.forEach(u => {
+      const renk = u.kar >= 50 ? '#1D9E75' : u.kar >= 35 ? '#BA7517' : '#e24b4a';
+      karHTML += '<div class="kar-satir"><div><div class="kar-adi">' + u.ad + '</div><div class="kar-kat">' + u.kat + '</div></div><div class="kar-val" style="color:' + renk + '">%' + u.kar.toFixed(1) + '</div></div>';
+    });
+    document.getElementById('karliUrunler').innerHTML = karHTML;
+
+    if (satisChart) satisChart.destroy();
+    satisChart = new Chart(document.getElementById('satisChart'), {
+      type: 'line',
+      data: {
+        labels: ['Ocak', 'Şubat', 'Mart', 'Nisan', 'Mayıs', 'Haziran'],
+        datasets: [{
+          label: 'Toplam Satış', data: [880, 826, 942, 915, 1073, 1052],
+          borderColor: '#2E75B6', backgroundColor: 'rgba(46,117,182,0.08)',
+          borderWidth: 2, tension: 0.4, fill: true,
+          pointBackgroundColor: '#2E75B6', pointRadius: 4,
+        }]
+      },
+      options: {
+        responsive: true, maintainAspectRatio: false,
+        plugins: { legend: { display: false } },
+        scales: {
+          x: { grid: { display: false }, ticks: { font: { size: 11 }, color: '#aaa' } },
+          y: { grid: { color: 'rgba(0,0,0,0.04)' }, ticks: { font: { size: 11 }, color: '#aaa' } }
+        }
+      }
+    });
+
+    const katMap = {};
+    urunler.forEach(u => {
+      const kat = u['Kategori'] || 'Diğer';
+      const mevcut = parseFloat(u[mevcutKey]) || 0;
+      const fiyat = parseFloat((u[fiyatKey] || '').replace(/[^\d.,]/g, '').replace(',', '.')) || 0;
+      katMap[kat] = (katMap[kat] || 0) + mevcut * fiyat;
+    });
+    const katLabels = Object.keys(katMap);
+    const katData = katLabels.map(k => Math.round(katMap[k]));
+
+    if (kategoriChart) kategoriChart.destroy();
+    kategoriChart = new Chart(document.getElementById('kategoriChart'), {
+      type: 'doughnut',
+      data: {
+        labels: katLabels,
+        datasets: [{ data: katData, backgroundColor: ['#2E75B6','#1D9E75','#BA7517','#e24b4a','#a78bfa','#888'], borderWidth: 0 }]
+      },
+      options: {
+        responsive: true, maintainAspectRatio: false,
+        plugins: { legend: { position: 'bottom', labels: { font: { size: 11 }, padding: 12, color: '#666' } } },
+        cutout: '65%'
+      }
+    });
+  }
+
+  veriYukle();
+  setInterval(veriYukle, 5 * 60 * 1000);
+</script>
+</body>
+</html>
